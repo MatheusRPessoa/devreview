@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+    "supabase": {
+      "url": "https://mcp.supabase.com/mcp?project_ref=kspytedrfglxuyjjwsev",
+      "type": "http"
+    },
+    "devreview": {
+      "command": "node",
+      "args": [
+        "apps/mcp-server/build/index.js"
+      ],
+      "env": {
+        "SUPABASE_URL": "https://kspytedrfglxuyjjwsev.supabase.co",
+        "SUPABASE_ANON_KEY": "sb_publishable_PCelLTY51NlGto_NORXozw_x9toxiS2"
+      }
+    }
+  }
+}

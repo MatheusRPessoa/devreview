@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "inspector": "npx @modelcontextprotocol/inspector build/index.js"
+    "inspector": "npm run build && npx @modelcontextprotocol/inspector --config mcp.inspector.json --server devreview"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",

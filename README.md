@@ -46,3 +46,13 @@ devreview/
 ├── supabase/         # Configuração, migrations e seed data
 └── docs/             # Documentação do curso (gitignored)
 ```
+
+## MCP server (estado mínimo) e Inspector
+
+O server usa stdio e dados mockados em memória (sem Supabase, sem `.env`).
+
+```bash
+npm -w apps/mcp-server run inspector
+```
+
+O comando compila o server e abre o MCP Inspector, já configurado com o servidor `devreview` (`apps/mcp-server/mcp.inspector.json`). A UI fica em `http://localhost:6274`. O terminal imprime a URL com o `MCP_PROXY_AUTH_TOKEN` da sessão; abra essa URL. O Inspector pode ser aberto sem ela, mas aí o token precisa ser colado em Configuration.
