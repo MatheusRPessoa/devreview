@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// Carrega variáveis do arquivo .env se não estiverem definidas no ambiente
+// Carrega variáveis do arquivo .env do mcp-server prioritariamente
 try {
-  process.loadEnvFile();
+  const envPath = fileURLToPath(new URL('../../.env', import.meta.url));
+  process.loadEnvFile(envPath);
 } catch {
   try {
-    const envPath = fileURLToPath(new URL('../../.env', import.meta.url));
-    process.loadEnvFile(envPath);
+    process.loadEnvFile();
   } catch {
     // Ignora caso as variáveis já venham do ambiente do processo pai
   }
