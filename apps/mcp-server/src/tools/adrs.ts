@@ -24,7 +24,7 @@ export function registerAdrTools(server: McpServer) {
           .select('title, decision, status')
           .eq('team_id', team_id)
           .eq('status', 'accepted')
-          .or(`title.ilike.%${keyword}%,decision.ilike%${keyword}%`);
+          .or(`title.ilike.%${keyword}%,decision.ilike.%${keyword}%`);
 
         if (error) {
             throw new Error(`Failed to search ADRs: ${error.message}`)

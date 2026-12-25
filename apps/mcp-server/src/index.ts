@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// DevReview MCP Server (estado mínimo): stdio + uma tool com dados mockados.
-// stdout é reservado ao protocolo. Logs vão para stderr.
+// DevReview MCP Server: stdio + tools conectadas ao Supabase.
+// stdout é estritamente reservado ao protocolo JSON-RPC.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { registerReviewRulesTools } from './tools/review_rules.js';
@@ -13,12 +13,13 @@ registerReviewRulesTools(server);
 registerAdrTools(server);
 registerMetricsTools(server);
 
-async function main(): Promise<void> {
-  await server.connect(new StdioServerTransport());
-  console.error("[devreview-mcp] servidor iniciado (stdio, dados mockados)");
-}
+const transport = new StdioServerTransport();
+await server.connect(transport);
 
-main().catch((err) => {
-  console.error(`[devreview-mcp] erro fatal: ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
-});
+const shutdown = async () => {
+  await server.close();
+  process.exit(0);
+};
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
