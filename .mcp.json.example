@@ -2,11 +2,39 @@
   "mcpServers": {
     "github": {
       "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/"
+      "url": "https://api.githubcopilot.com/mcp/",
+      "includeTools": [
+        "pull_request_read",
+        "pull_request_review_write",
+        "add_comment_to_pending_review",
+        "add_reply_to_pull_request_comment",
+        "list_pull_requests",
+        "search_pull_requests",
+        "get_file_contents",
+        "get_commit",
+        "search_code",
+        "list_issues",
+        "issue_read",
+        "create_pull_request"
+      ]
     },
     "supabase": {
       "type": "http",
-      "url": "https://mcp.supabase.com/mcp?project_ref=<PROJECT_REF>"
+      "url": "https://mcp.supabase.com/mcp?project_ref=<PROJECT_REF>",
+      "includeTools": [
+        "execute_sql",
+        "apply_migration",
+        "list_tables",
+        "list_migrations",
+        "list_extensions",
+        "search_docs",
+        "get_issues",
+        "get_advisors",
+        "query_logs",
+        "get_project_url",
+        "get_publishable_keys",
+        "generate_typescript_types"
+      ]
     },
     "devreview": {
       "command": "node",
@@ -14,7 +42,12 @@
       "env": {
         "SUPABASE_URL": "https://<PROJECT_REF>.supabase.co",
         "SUPABASE_ANON_KEY": "<ANON_KEY>"
-      }
+      },
+      "includeTools": [
+        "get_team_review_rules",
+        "search_team_adrs",
+        "get_review_metrics"
+      ]
     }
   }
 }

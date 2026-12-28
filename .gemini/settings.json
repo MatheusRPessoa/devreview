@@ -5,11 +5,39 @@
       "url": "https://api.githubcopilot.com/mcp/",
       "headers": {
         "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
-      }
+      },
+      "includeTools": [
+        "pull_request_read",
+        "pull_request_review_write",
+        "add_comment_to_pending_review",
+        "add_reply_to_pull_request_comment",
+        "list_pull_requests",
+        "search_pull_requests",
+        "get_file_contents",
+        "get_commit",
+        "search_code",
+        "list_issues",
+        "issue_read",
+        "create_pull_request"
+      ]
     },
     "supabase": {
+      "type": "http",
       "url": "https://mcp.supabase.com/mcp?project_ref=kspytedrfglxuyjjwsev",
-      "type": "http"
+      "includeTools": [
+        "execute_sql",
+        "apply_migration",
+        "list_tables",
+        "list_migrations",
+        "list_extensions",
+        "search_docs",
+        "get_issues",
+        "get_advisors",
+        "query_logs",
+        "get_project_url",
+        "get_publishable_keys",
+        "generate_typescript_types"
+      ]
     },
     "devreview": {
       "command": "node",
@@ -19,7 +47,12 @@
       "env": {
         "SUPABASE_URL": "https://kspytedrfglxuyjjwsev.supabase.co",
         "SUPABASE_ANON_KEY": "sb_publishable_PCelLTY51NlGto_NORXozw_x9toxiS2"
-      }
+      },
+      "includeTools": [
+        "get_team_review_rules",
+        "search_team_adrs",
+        "get_review_metrics"
+      ]
     }
   }
 }
