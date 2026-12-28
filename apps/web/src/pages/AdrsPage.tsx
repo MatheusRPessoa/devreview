@@ -1,9 +1,34 @@
-import { useEffect } from "react";
-import { FileText } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FileText, Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { fetchAdrs, setStatusFilter } from "@/store/slices/adrsSlice";
+import {
+  fetchAdrs,
+  createAdr,
+  updateAdr,
+  deleteAdr,
+  setStatusFilter,
+  openModal,
+  closeModal,
+} from "@/store/slices/adrsSlice";
 import { TEAM_ID } from "@/lib/team";
 import { AdrStatus } from "@/types";
 import { cn } from "@/lib/utils";
@@ -46,11 +71,102 @@ const tabItems: { value: AdrStatus | "all"; label: string }[] = [
 
 export function AdrsPage() {
   const dispatch = useAppDispatch();
-  const { items: adrs, statusFilter } = useAppSelector((s) => s.adrs);
+  const {
+    items: adrs,
+    statusFilter,
+    isModalOpen,
+    editingAdrId,
+    isSaving,
+    saveError,
+    deletingId,
+  } = useAppSelector((s) => s.adrs);
+
+  const [formTitle, setFormTitle] = useState("");
+  const [formStatus, setFormStatus] = useState<AdrStatus>("proposed");
+  const [formContext, setFormContext] = useState("");
+  const [formDecision, setFormDecision] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     dispatch(fetchAdrs(TEAM_ID));
   }, [dispatch]);
+
+  const editingAdr = editingAdrId
+    ? adrs.find((a) => a.id === editingAdrId)
+    : null;
+
+  function handleOpenNew() {
+    setFormTitle("");
+    setFormStatus("proposed");
+    setFormContext("");
+    setFormDecision("");
+    setValidationError(null);
+    dispatch(openModal(null));
+  }
+
+  function handleOpenEdit(id: string) {
+    const adr = adrs.find((a) => a.id === id);
+    if (adr) {
+      setFormTitle(adr.title);
+      setFormStatus(adr.status);
+      setFormContext(adr.context);
+      setFormDecision(adr.decision);
+      setValidationError(null);
+      dispatch(openModal(id));
+    }
+  }
+
+  async function handleSave() {
+    const trimmedTitle = formTitle.trim();
+    const trimmedContext = formContext.trim();
+    const trimmedDecision = formDecision.trim();
+
+    if (!trimmedTitle) {
+      setValidationError("O título da ADR é obrigatório.");
+      return;
+    }
+    if (!trimmedContext) {
+      setValidationError("O contexto da ADR é obrigatório.");
+      return;
+    }
+    if (!trimmedDecision) {
+      setValidationError("A decisão da ADR é obrigatória.");
+      return;
+    }
+    setValidationError(null);
+
+    if (editingAdrId) {
+      dispatch(
+        updateAdr({
+          id: editingAdrId,
+          title: trimmedTitle,
+          status: formStatus,
+          context: trimmedContext,
+          decision: trimmedDecision,
+        })
+      );
+    } else {
+      dispatch(
+        createAdr({
+          team_id: TEAM_ID,
+          title: trimmedTitle,
+          status: formStatus,
+          context: trimmedContext,
+          decision: trimmedDecision,
+        })
+      );
+    }
+  }
+
+  function handleDelete(id: string, title: string) {
+    if (
+      window.confirm(
+        `Tem certeza que deseja excluir esta ADR?\n\n"${title}"`
+      )
+    ) {
+      dispatch(deleteAdr(id));
+    }
+  }
 
   const filtered =
     statusFilter === "all"
@@ -62,7 +178,19 @@ export function AdrsPage() {
 
   return (
     <div className="flex flex-col overflow-y-auto">
-      <Header title="ADRs — Decisões de Arquitetura" />
+      <Header
+        title="ADRs — Decisões de Arquitetura"
+        action={
+          <Button
+            size="sm"
+            className="gap-2 bg-indigo-600 hover:bg-indigo-500"
+            onClick={handleOpenNew}
+          >
+            <Plus className="h-4 w-4" />
+            Nova ADR
+          </Button>
+        }
+      />
 
       <div className="flex-1 space-y-5 p-6">
         {/* Tabs filter */}
@@ -122,7 +250,7 @@ export function AdrsPage() {
                   <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
                     Contexto
                   </p>
-                  <p className="mt-1 text-sm text-gray-400 line-clamp-2">
+                  <p className="mt-1 text-sm text-gray-400 line-clamp-3">
                     {adr.context}
                   </p>
                 </div>
@@ -132,15 +260,44 @@ export function AdrsPage() {
                   <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
                     Decisão
                   </p>
-                  <p className="mt-1 text-sm italic text-gray-400 line-clamp-2">
+                  <p className="mt-1 text-sm italic text-gray-400 line-clamp-3">
                     {adr.decision}
                   </p>
                 </div>
 
-                {/* Footer */}
-                <div className="mt-4 flex items-center gap-1.5 text-gray-600">
-                  <FileText className="h-3 w-3" />
-                  <span className="text-xs">ADR-{adr.id.slice(0, 3).toUpperCase()}</span>
+                {/* Footer with actions */}
+                <div className="mt-4 flex items-center justify-between border-t border-gray-800/80 pt-3">
+                  <div className="flex items-center gap-1.5 text-gray-600">
+                    <FileText className="h-3 w-3" />
+                    <span className="text-xs">
+                      ADR-{adr.id.slice(0, 3).toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-gray-500 hover:text-white"
+                      onClick={() => handleOpenEdit(adr.id)}
+                      title="Editar ADR"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-gray-500 hover:text-red-400"
+                      onClick={() => handleDelete(adr.id, adr.title)}
+                      disabled={deletingId === adr.id}
+                      title="Excluir ADR"
+                    >
+                      {deletingId === adr.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </div>
             );
@@ -153,6 +310,119 @@ export function AdrsPage() {
           )}
         </div>
       </div>
+
+      {/* Modal */}
+      <Dialog open={isModalOpen} onOpenChange={() => dispatch(closeModal())}>
+        <DialogContent className="border-gray-800 bg-gray-900 text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editingAdr ? "Editar ADR" : "Nova Decisão de Arquitetura (ADR)"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {saveError && (
+              <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+                {saveError}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="adr-title" className="text-gray-300">
+                Título da decisão
+              </Label>
+              <Input
+                id="adr-title"
+                value={formTitle}
+                onChange={(e) => {
+                  setFormTitle(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
+                placeholder="Ex: Adoção do Zustand para gerenciamento de estado"
+                className="border-gray-700 bg-gray-800 text-white placeholder:text-gray-600"
+                disabled={isSaving}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-gray-300">Status</Label>
+              <Select
+                value={formStatus}
+                onValueChange={(v) => setFormStatus(v as AdrStatus)}
+                disabled={isSaving}
+              >
+                <SelectTrigger className="border-gray-700 bg-gray-800 text-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-gray-700 bg-gray-900">
+                  <SelectItem value="proposed">Proposta</SelectItem>
+                  <SelectItem value="accepted">Aceita</SelectItem>
+                  <SelectItem value="deprecated">Depreciada</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="adr-context" className="text-gray-300">
+                Contexto
+              </Label>
+              <textarea
+                id="adr-context"
+                rows={3}
+                value={formContext}
+                onChange={(e) => {
+                  setFormContext(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
+                placeholder="Descreva o problema e o contexto que motivou a decisão..."
+                className="flex w-full rounded-md border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={isSaving}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="adr-decision" className="text-gray-300">
+                Decisão
+              </Label>
+              <textarea
+                id="adr-decision"
+                rows={3}
+                value={formDecision}
+                onChange={(e) => {
+                  setFormDecision(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
+                placeholder="Descreva a decisão tomada e as justificativas..."
+                className="flex w-full rounded-md border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={isSaving}
+              />
+            </div>
+
+            {validationError && (
+              <p className="text-xs text-red-400">{validationError}</p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              className="text-gray-400 hover:text-white"
+              onClick={() => dispatch(closeModal())}
+              disabled={isSaving}
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="bg-indigo-600 hover:bg-indigo-500 gap-2"
+              onClick={handleSave}
+              disabled={isSaving}
+            >
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isSaving ? "Salvando..." : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

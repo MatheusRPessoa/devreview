@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { SeverityBadge } from "@/components/shared/SeverityBadge";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
@@ -31,6 +31,9 @@ import { Input } from "@/components/ui/input";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   fetchRules,
+  createRule,
+  updateRule,
+  deleteRule,
   setCategoryFilter,
   setSeverityFilter,
   openModal,
@@ -41,12 +44,22 @@ import { RuleCategory, RuleSeverity } from "@/types";
 
 export function RulesPage() {
   const dispatch = useAppDispatch();
-  const { items: rules, categoryFilter, severityFilter, isModalOpen, editingRuleId } =
-    useAppSelector((s) => s.rules);
+  const {
+    items: rules,
+    categoryFilter,
+    severityFilter,
+    isModalOpen,
+    editingRuleId,
+    isSaving,
+    saveError,
+    deletingId,
+  } = useAppSelector((s) => s.rules);
 
   const [formRule, setFormRule] = useState("");
   const [formCategory, setFormCategory] = useState<RuleCategory>("style");
   const [formSeverity, setFormSeverity] = useState<RuleSeverity>("warning");
+  const [formActive, setFormActive] = useState(true);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     dispatch(fetchRules(TEAM_ID));
@@ -60,6 +73,8 @@ export function RulesPage() {
     setFormRule("");
     setFormCategory("style");
     setFormSeverity("warning");
+    setFormActive(true);
+    setValidationError(null);
     dispatch(openModal(null));
   }
 
@@ -69,7 +84,50 @@ export function RulesPage() {
       setFormRule(rule.rule);
       setFormCategory(rule.category);
       setFormSeverity(rule.severity);
+      setFormActive(rule.active);
+      setValidationError(null);
       dispatch(openModal(id));
+    }
+  }
+
+  async function handleSave() {
+    const trimmed = formRule.trim();
+    if (!trimmed) {
+      setValidationError("A descrição da regra é obrigatória.");
+      return;
+    }
+    setValidationError(null);
+
+    if (editingRuleId) {
+      dispatch(
+        updateRule({
+          id: editingRuleId,
+          rule: trimmed,
+          category: formCategory,
+          severity: formSeverity,
+          active: formActive,
+        })
+      );
+    } else {
+      dispatch(
+        createRule({
+          team_id: TEAM_ID,
+          rule: trimmed,
+          category: formCategory,
+          severity: formSeverity,
+          active: formActive,
+        })
+      );
+    }
+  }
+
+  function handleDelete(id: string, ruleText: string) {
+    if (
+      window.confirm(
+        `Tem certeza que deseja excluir esta regra?\n\n"${ruleText}"`
+      )
+    ) {
+      dispatch(deleteRule(id));
     }
   }
 
@@ -149,7 +207,9 @@ export function RulesPage() {
                 <TableHead className="w-36 text-gray-400">Categoria</TableHead>
                 <TableHead className="w-28 text-gray-400">Severidade</TableHead>
                 <TableHead className="w-24 text-gray-400">Status</TableHead>
-                <TableHead className="w-16 text-gray-400" />
+                <TableHead className="w-24 text-right text-gray-400">
+                  Ações
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -178,14 +238,29 @@ export function RulesPage() {
                       {rule.active ? "Ativa" : "Inativa"}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right space-x-1">
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-gray-500 hover:text-white"
                       onClick={() => handleOpenEdit(rule.id)}
+                      title="Editar regra"
                     >
                       <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-gray-500 hover:text-red-400"
+                      onClick={() => handleDelete(rule.id, rule.rule)}
+                      disabled={deletingId === rule.id}
+                      title="Excluir regra"
+                    >
+                      {deletingId === rule.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -215,6 +290,12 @@ export function RulesPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-2">
+            {saveError && (
+              <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+                {saveError}
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="rule-text" className="text-gray-300">
                 Descrição da regra
@@ -222,10 +303,17 @@ export function RulesPage() {
               <Input
                 id="rule-text"
                 value={formRule}
-                onChange={(e) => setFormRule(e.target.value)}
+                onChange={(e) => {
+                  setFormRule(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
                 placeholder="Ex: Nunca expor tokens em código-fonte"
                 className="border-gray-700 bg-gray-800 text-white placeholder:text-gray-600"
+                disabled={isSaving}
               />
+              {validationError && (
+                <p className="text-xs text-red-400">{validationError}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -234,6 +322,7 @@ export function RulesPage() {
                 <Select
                   value={formCategory}
                   onValueChange={(v) => setFormCategory(v as RuleCategory)}
+                  disabled={isSaving}
                 >
                   <SelectTrigger className="border-gray-700 bg-gray-800 text-white">
                     <SelectValue />
@@ -252,6 +341,7 @@ export function RulesPage() {
                 <Select
                   value={formSeverity}
                   onValueChange={(v) => setFormSeverity(v as RuleSeverity)}
+                  disabled={isSaving}
                 >
                   <SelectTrigger className="border-gray-700 bg-gray-800 text-white">
                     <SelectValue />
@@ -264,6 +354,23 @@ export function RulesPage() {
                 </Select>
               </div>
             </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-gray-300">Status</Label>
+              <Select
+                value={formActive ? "true" : "false"}
+                onValueChange={(v) => setFormActive(v === "true")}
+                disabled={isSaving}
+              >
+                <SelectTrigger className="border-gray-700 bg-gray-800 text-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-gray-700 bg-gray-900">
+                  <SelectItem value="true">Ativa</SelectItem>
+                  <SelectItem value="false">Inativa</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <DialogFooter>
@@ -271,14 +378,17 @@ export function RulesPage() {
               variant="ghost"
               className="text-gray-400 hover:text-white"
               onClick={() => dispatch(closeModal())}
+              disabled={isSaving}
             >
               Cancelar
             </Button>
             <Button
-              className="bg-indigo-600 hover:bg-indigo-500"
-              onClick={() => dispatch(closeModal())}
+              className="bg-indigo-600 hover:bg-indigo-500 gap-2"
+              onClick={handleSave}
+              disabled={isSaving}
             >
-              Salvar
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isSaving ? "Salvando..." : "Salvar"}
             </Button>
           </DialogFooter>
         </DialogContent>

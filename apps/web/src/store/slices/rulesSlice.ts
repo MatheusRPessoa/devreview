@@ -2,6 +2,22 @@ import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import { getSupabase } from "@/lib/supabase";
 import { ReviewRule, RuleCategory, RuleSeverity } from "@/types";
 
+export interface CreateRulePayload {
+  team_id: string;
+  rule: string;
+  category: RuleCategory;
+  severity: RuleSeverity;
+  active: boolean;
+}
+
+export interface UpdateRulePayload {
+  id: string;
+  rule: string;
+  category: RuleCategory;
+  severity: RuleSeverity;
+  active: boolean;
+}
+
 export const fetchRules = createAsyncThunk(
   "rules/fetchRules",
   async (teamId: string) => {
@@ -15,6 +31,50 @@ export const fetchRules = createAsyncThunk(
   }
 );
 
+export const createRule = createAsyncThunk(
+  "rules/createRule",
+  async (payload: CreateRulePayload) => {
+    const { data, error } = await getSupabase()
+      .from("review_rules")
+      .insert([payload])
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data as ReviewRule;
+  }
+);
+
+export const updateRule = createAsyncThunk(
+  "rules/updateRule",
+  async (payload: UpdateRulePayload) => {
+    const { data, error } = await getSupabase()
+      .from("review_rules")
+      .update({
+        rule: payload.rule,
+        category: payload.category,
+        severity: payload.severity,
+        active: payload.active,
+      })
+      .eq("id", payload.id)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data as ReviewRule;
+  }
+);
+
+export const deleteRule = createAsyncThunk(
+  "rules/deleteRule",
+  async (ruleId: string) => {
+    const { error } = await getSupabase()
+      .from("review_rules")
+      .delete()
+      .eq("id", ruleId);
+    if (error) throw new Error(error.message);
+    return ruleId;
+  }
+);
+
 interface RulesState {
   items: ReviewRule[];
   fetchError: string | null;
@@ -23,6 +83,9 @@ interface RulesState {
   severityFilter: RuleSeverity | "all";
   isModalOpen: boolean;
   editingRuleId: string | null;
+  isSaving: boolean;
+  saveError: string | null;
+  deletingId: string | null;
 }
 
 const initialState: RulesState = {
@@ -33,6 +96,9 @@ const initialState: RulesState = {
   severityFilter: "all",
   isModalOpen: false,
   editingRuleId: null,
+  isSaving: false,
+  saveError: null,
+  deletingId: null,
 };
 
 const rulesSlice = createSlice({
@@ -48,14 +114,20 @@ const rulesSlice = createSlice({
     openModal(state, action: PayloadAction<string | null>) {
       state.isModalOpen = true;
       state.editingRuleId = action.payload;
+      state.saveError = null;
     },
     closeModal(state) {
       state.isModalOpen = false;
       state.editingRuleId = null;
+      state.saveError = null;
+    },
+    clearSaveError(state) {
+      state.saveError = null;
     },
   },
   extraReducers: (builder) => {
     builder
+      // Fetch
       .addCase(fetchRules.pending, (state) => {
         state.loading = true;
         state.fetchError = null;
@@ -69,10 +141,64 @@ const rulesSlice = createSlice({
         state.loading = false;
         state.fetchError =
           action.error.message ?? "Não foi possível carregar as regras.";
+      })
+      // Create
+      .addCase(createRule.pending, (state) => {
+        state.isSaving = true;
+        state.saveError = null;
+      })
+      .addCase(createRule.fulfilled, (state, action) => {
+        state.items.unshift(action.payload);
+        state.isSaving = false;
+        state.saveError = null;
+        state.isModalOpen = false;
+        state.editingRuleId = null;
+      })
+      .addCase(createRule.rejected, (state, action) => {
+        state.isSaving = false;
+        state.saveError =
+          action.error.message ?? "Não foi possível criar a regra.";
+      })
+      // Update
+      .addCase(updateRule.pending, (state) => {
+        state.isSaving = true;
+        state.saveError = null;
+      })
+      .addCase(updateRule.fulfilled, (state, action) => {
+        const index = state.items.findIndex((r) => r.id === action.payload.id);
+        if (index !== -1) {
+          state.items[index] = action.payload;
+        }
+        state.isSaving = false;
+        state.saveError = null;
+        state.isModalOpen = false;
+        state.editingRuleId = null;
+      })
+      .addCase(updateRule.rejected, (state, action) => {
+        state.isSaving = false;
+        state.saveError =
+          action.error.message ?? "Não foi possível atualizar a regra.";
+      })
+      // Delete
+      .addCase(deleteRule.pending, (state, action) => {
+        state.deletingId = action.meta.arg;
+      })
+      .addCase(deleteRule.fulfilled, (state, action) => {
+        state.items = state.items.filter((r) => r.id !== action.payload);
+        state.deletingId = null;
+      })
+      .addCase(deleteRule.rejected, (state) => {
+        state.deletingId = null;
       });
   },
 });
 
-export const { setCategoryFilter, setSeverityFilter, openModal, closeModal } =
-  rulesSlice.actions;
+export const {
+  setCategoryFilter,
+  setSeverityFilter,
+  openModal,
+  closeModal,
+  clearSaveError,
+} = rulesSlice.actions;
+
 export default rulesSlice.reducer;

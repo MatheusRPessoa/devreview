@@ -17,6 +17,7 @@ export interface ReviewRule {
 
 export interface ReviewHistory {
   id: string;
+  team_id: string;
   pr_url: string;
   pr_number: number;
   repo: string;
